@@ -12,7 +12,7 @@ image:
 environment:
   GITHUB_TOKEN:
     secure: /o9VAhx5ewGmdLR9qcgFJMzBaCuzOmGlsXAHu7khUJLdQzsv4gJzLUfYDghcRPHd
-  donetsdk: 10.0.403
+  donetsdk: 11.0.100
   JAVA_HOME: C:\Program Files\Java\jdk19
   PATH: $(JAVA_HOME)\bin;$(PATH)
 init:
@@ -20,8 +20,7 @@ init:
 install:
   - ps: Install-Product node 23 x64
   - ps: ./Install-MongoDb.ps1
-  - ps: .\dotnet-install.ps1 -Version 10.0.15 -Runtime dotnet -Architecture x64 -InstallDir "C:\Program Files\dotnet"
-  - ps: .\dotnet-install.ps1 -Version 10.0.15 -Runtime aspnetcore -Architecture x64 -InstallDir "C:\Program Files\dotnet"
+  - ps: .\dotnet-install.ps1 -Version 10.0.404 -InstallDir "C:\Program Files\dotnet"
   - cmd: dotnet tool install --global GitVersion.Tool
   - cmd: dotnet tool install --global dotnet-sonarscanner
   - cmd: dotnet gitversion --output buildserver
