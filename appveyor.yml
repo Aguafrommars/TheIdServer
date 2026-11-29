@@ -20,11 +20,10 @@ init:
 install:
   - ps: Install-Product node 23 x64
   - ps: ./Install-MongoDb.ps1
-  - ps: .\dotnet-install.ps1 -Version 8.0.22 -Runtime dotnet -Architecture x64 -InstallDir "C:\Program Files\dotnet"
-  - ps: .\dotnet-install.ps1 -Version 8.0.22 -Runtime aspnetcore -Architecture x64 -InstallDir "C:\Program Files\dotnet"
-  - ps: dotnet tool install --global GitVersion.Tool
-  - ps: dotnet tool install --global dotnet-sonarscanner
-  - ps: dotnet gitversion /l console /output buildserver
+  - ps: .\dotnet-install.ps1 -Version 10.0.404 -InstallDir "C:\Program Files\dotnet"
+  - cmd: dotnet tool install --global GitVersion.Tool
+  - cmd: dotnet tool install --global dotnet-sonarscanner
+  - cmd: dotnet gitversion --output buildserver
   - ps: .\dotnet-install.ps1 -Version $env:donetsdk -InstallDir "C:\Program Files\dotnet"
   - cmd: nuget install ReportGenerator -ExcludeVersion
   - cmd: nuget install redis-64 -excludeversion

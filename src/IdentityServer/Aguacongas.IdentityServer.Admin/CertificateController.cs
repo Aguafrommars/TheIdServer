@@ -2,6 +2,8 @@
 // Copyright (c) 2026 @Olivier Lefebvre
 using Aguacongas.IdentityServer.Abstractions;
 using Aguacongas.IdentityServer.Admin.Configuration;
+using Aguacongas.IdentityServer.Store;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Collections.Generic;
@@ -35,6 +37,7 @@ namespace Aguacongas.IdentityServer.Admin
         /// The thumbprint or the error status
         /// </returns>
         [HttpPut]
+        [Authorize(Policy = SharedConstants.WRITERPOLICY)]
         public Task<IEnumerable<string>> VerityAsync()
         => _service.VerifyAsync(Request.Body);
     }
