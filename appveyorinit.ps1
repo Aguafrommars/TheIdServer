@@ -17,9 +17,9 @@ $nextversion = $nextversion.Trim()
 appveyor SetVariable -Name SemVer -Value $nextversion
 appveyor AddMessage "SemVer = $nextversion"
 
-if (![string]::IsNullOrEmpty($env:GitVersion_PreReleaseLabel))
+if (![string]::IsNullOrEmpty($env:GitVersion_PreReleaseLabelName))
 {
-    $preReleaseLabel = $env:GitVersion_PreReleaseLabel.Trim()
+    $preReleaseLabel = $env:GitVersion_PreReleaseLabelName.Trim()
     if (![string]::IsNullOrEmpty($preReleaseLabel))
     {
         $nextversion = "$nextversion-$preReleaseLabel$env:GitVersion_PreReleaseNumber-$env:GitVersion_CommitsSinceVersionSourcePadded"
