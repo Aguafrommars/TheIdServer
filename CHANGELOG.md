@@ -1,3 +1,11 @@
+## [11.1.1](https://github.com/Aguafrommars/TheIdServer/compare/11.1.0...11.1.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* add wrtitter policy to verify a certificate ([7ddff7f](https://github.com/Aguafrommars/TheIdServer/commit/7ddff7f209bc2f1a44e63308354843e08b5cae61))
+* GHSA-5w6f-rmqq-v4mm ([b8ba515](https://github.com/Aguafrommars/TheIdServer/commit/b8ba5157967e29c8d8174d4be297d75ed8459cea))
+
 ## [11.0.4](https://github.com/Aguafrommars/TheIdServer/compare/11.0.3...11.0.4) (2026-11-05)
 
 
