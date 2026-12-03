@@ -10,11 +10,50 @@ permissions:
   contents: read
 
 jobs:
+  calculate-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      semantic_version: ${{ steps.version.outputs.semantic_version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js for release versioning
+        uses: actions/setup-node@v7
+        with:
+          node-version: 23
+
+      - name: Install semantic-release for release versioning
+        run: npm install --global semantic-release @semantic-release/exec @semantic-release/changelog @semantic-release/git @semantic-release/release-notes-generator @semantic-release/commit-analyzer
+
+      - name: Calculate semantic version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^(preview|release)/[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Preview and release branch names must use preview/x.y.z or release/x.y.z" >&2
+            exit 1
+          fi
+          semantic-release -b "$GITHUB_REF_NAME" --dry-run
+          if [ ! -f nextversion.txt ]; then
+            echo "semantic-release did not produce nextversion.txt" >&2
+            exit 1
+          fi
+          semantic_version="$(tr -d '\r\n' < nextversion.txt)"
+          echo "semantic_version=$semantic_version" >> "$GITHUB_OUTPUT"
+
   build-and-test:
     uses: ./.github/workflows/build-and-test.yml
     with:
       package: true
+      semantic_version: ${{ needs.calculate-version.outputs.semantic_version }}
     secrets: inherit
+    needs: calculate-version
 
   publish:
     needs: build-and-test
