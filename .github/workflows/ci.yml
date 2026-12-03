@@ -59,7 +59,8 @@ jobs:
           new_issues=$(jq -r '.total // 0' <<< "$issues_json")
 
           metric_value() {
-            jq -r --arg metric "$1" '[.component.measures[]? | select(.metric == $metric) | (.periods[0].value // .value // "—")] | .[0] // "—"' <<< "$measures_json"
+            local metric="$1"
+            jq -r --arg metric "$metric" '[.component.measures[]? | select(.metric == $metric) | (.periods[0].value // .value // "—")] | .[0] // "—"' <<< "$measures_json"
           }
 
           gate_conditions=$(jq -r '.projectStatus.conditions[]? | "| \(.metricKey) | \(.status) | \(.actualValue // "—") | \(.errorThreshold // "—") |"' <<< "$gate_json")
