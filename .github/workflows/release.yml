@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - preview/*
+      - release/*
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    uses: ./.github/workflows/build-and-test.yml
+    with:
+      package: true
+    secrets: inherit
+
+  publish:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build-and-test.outputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: build-${{ github.run_id }}
+          path: artifacts
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+          include-prerelease: true
+
+      - name: Publish packages to NuGet
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "Configure the NUGET_API_KEY repository secret to publish packages" >&2
+            exit 1
+          fi
+          dotnet nuget push ./artifacts/build/*.nupkg --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
+
+      - name: Create or update draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          archives=(artifacts/build/*.zip)
+          if [ ${#archives[@]} -eq 0 ]; then
+            echo "No release archives were produced" >&2
+            exit 1
+          fi
+
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release upload "$VERSION" "${archives[@]}" --clobber
+            if [[ "$VERSION" == *-* ]]; then
+              gh release edit "$VERSION" --draft --prerelease --title "$VERSION"
+            else
+              gh release edit "$VERSION" --draft --title "$VERSION"
+            fi
+          elif [[ "$VERSION" == *-* ]]; then
+            gh release create "$VERSION" "${archives[@]}" --draft --prerelease --title "$VERSION" --generate-notes --target "$GITHUB_SHA"
+          else
+            gh release create "$VERSION" "${archives[@]}" --draft --title "$VERSION" --generate-notes --target "$GITHUB_SHA"
+          fi

@@ -1,0 +1,152 @@
+name: Build and test
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Build release packages and application archives
+        type: boolean
+        required: false
+        default: false
+    outputs:
+      version:
+        description: Calculated package version
+        value: ${{ jobs.build-and-test.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      GITHIB_FEED_TOKEN: ${{ secrets.GITHIB_FEED_TOKEN }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET SDKs
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+          include-prerelease: true
+
+      - name: Set up Java for SonarCloud
+        if: env.SONAR_TOKEN != ''
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install GitVersion
+        run: dotnet tool install --global GitVersion.Tool
+
+      - name: Set up Node.js for release versioning
+        if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/preview/')
+        uses: actions/setup-node@v7
+        with:
+          node-version: 23
+
+      - name: Install semantic-release for release versioning
+        if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/preview/')
+        run: npm install --global semantic-release @semantic-release/exec @semantic-release/changelog @semantic-release/git @semantic-release/release-notes-generator @semantic-release/commit-analyzer
+
+      - name: Install MongoDB
+        shell: pwsh
+        run: ./Install-MongoDb.ps1
+
+      - name: Install Redis
+        shell: pwsh
+        run: |
+          nuget install redis-64 -ExcludeVersion
+          if ($LASTEXITCODE -ne 0) { throw "Redis package installation failed" }
+          redis-64\tools\redis-server.exe --service-install
+          if ($LASTEXITCODE -ne 0) { throw "Redis service installation failed" }
+          redis-64\tools\redis-server.exe --service-start
+          if ($LASTEXITCODE -ne 0) { throw "Redis service start failed" }
+
+      - name: Calculate build version
+        id: version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $gitVersion = dotnet gitversion /output json | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw "GitVersion failed" }
+
+          $semVer = $gitVersion.MajorMinorPatch
+          if ($env:GITHUB_REF -like "refs/heads/release/*" -or $env:GITHUB_REF -like "refs/heads/preview/*") {
+            if ($env:GITHUB_REF_NAME -notmatch '^(preview|release)/\d+\.\d+\.\d+$') {
+              throw "Preview and release branch names must use preview/x.y.z or release/x.y.z"
+            }
+          }
+          if ($env:GITHUB_REF -like "refs/heads/release/*" -or $env:GITHUB_REF -like "refs/heads/preview/*") {
+            if (Test-Path ./nextversion.txt) { Remove-Item ./nextversion.txt }
+            semantic-release -b $env:GITHUB_REF_NAME --dry-run
+            if ($LASTEXITCODE -ne 0) { throw "semantic-release dry run failed" }
+            if (Test-Path ./nextversion.txt) {
+              $semVer = (Get-Content ./nextversion.txt -Raw).Trim()
+            }
+          }
+
+          $version = $semVer
+          if (![string]::IsNullOrWhiteSpace($gitVersion.PreReleaseLabel)) {
+            $version = "$semVer-$($gitVersion.PreReleaseLabel)$($gitVersion.PreReleaseNumber)-$($gitVersion.CommitsSinceVersionSourcePadded)"
+          }
+
+          "SEMVER=$semVer" >> $env:GITHUB_ENV
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "Version: $version"
+
+      - name: Restore workloads and packages
+        run: |
+          dotnet workload restore
+          if ($LASTEXITCODE -ne 0) { throw "Workload restore failed" }
+          dotnet restore
+          if ($LASTEXITCODE -ne 0) { throw "NuGet restore failed" }
+
+      - name: Install SonarCloud tools
+        if: env.SONAR_TOKEN != ''
+        run: |
+          dotnet tool install --global dotnet-sonarscanner
+          if ($LASTEXITCODE -ne 0) { throw "SonarScanner installation failed" }
+          dotnet tool install --global dotnet-reportgenerator-globaltool
+          if ($LASTEXITCODE -ne 0) { throw "ReportGenerator installation failed" }
+
+      - name: Build and test
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Package applications
+        if: inputs.package
+        shell: pwsh
+        run: ./publish.ps1
+
+      - name: Upload packages
+        if: always() && inputs.package
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: diagnostics-${{ github.run_id }}
+          path: |
+            test/**/*.dmp
+            coverage/**
+          if-no-files-found: ignore
+          retention-days: 14

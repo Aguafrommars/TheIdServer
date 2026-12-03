@@ -11,15 +11,37 @@ Get-ChildItem -rec `
 	Remove-Item  $_.FullName
 }
 
-$prNumber = $env:APPVEYOR_PULL_REQUEST_NUMBER
-if ($prNumber) {
-	$prArgs = "-d:sonar.pullrequest.key=$prNumber"
+$sonarToken = $env:SONAR_TOKEN
+$sonarEnabled = ![string]::IsNullOrWhiteSpace($sonarToken)
+if ($sonarEnabled) {
+	$sonarArgs = @(
+		"begin",
+		"/k:aguacongas_TheIdServer",
+		"/o:aguacongas",
+		"/d:sonar.host.url=https://sonarcloud.io",
+		"/d:sonar.token=$sonarToken",
+		"/d:sonar.coverageReportPaths=coverage\SonarQube.xml",
+		"/v:$env:VERSION"
+	)
+	$prNumber = $env:GITHUB_EVENT_NUMBER
+	if ($prNumber) {
+		$prBranch = $env:GITHUB_HEAD_REF
+		$prBase = $env:GITHUB_BASE_REF
+		$sonarArgs += "/d:sonar.pullrequest.key=$prNumber"
+		if ($prBranch) { $sonarArgs += "/d:sonar.pullrequest.branch=$prBranch" }
+		if ($prBase) { $sonarArgs += "/d:sonar.pullrequest.base=$prBase" }
+	}
+	else {
+		$branch = $env:GITHUB_REF_NAME
+		if ($branch) { $sonarArgs += "/d:sonar.branch.name=$branch" }
+	}
+	Write-Host "Starting SonarCloud analysis"
+	dotnet sonarscanner @sonarArgs
+	if ($LASTEXITCODE -ne 0) { throw "SonarCloud analysis could not start" }
 }
-elseif ($env:APPVEYOR_REPO_BRANCH) {
-	$prArgs = "-d:sonar.branch.name=$env:APPVEYOR_REPO_BRANCH"
+else {
+	Write-Host "SONAR_TOKEN is not configured; running tests without SonarCloud analysis"
 }
-Write-Host "dotnet sonarscanner begin /k:aguacongas_TheIdServer -o:aguacongas -d:sonar.host.url=https://sonarcloud.io -d:sonar.token=****** -d:sonar.coverageReportPaths=coverage\SonarQube.xml $prArgs -v:$env:Version"
-dotnet sonarscanner begin /k:aguacongas_TheIdServer -o:aguacongas -d:sonar.host.url=https://sonarcloud.io -d:sonar.token=$env:sonarqube -d:sonar.coverageReportPaths=coverage\SonarQube.xml $prArgs -v:$env:Version
 
 Write-Host "dotnet test -c Release --settings coverletArgs.runsettings"
 
@@ -29,16 +51,19 @@ if ($LASTEXITCODE -ne 0) {
 	$result = $LASTEXITCODE
 }
 
-$merge = ""
-Get-ChildItem -rec `
-| Where-Object { $_.Name -eq "coverage.cobertura.xml" } `
-| ForEach-Object { 
-	$path = $_.FullName
-	$merge = "$path;$merge"
+if ($sonarEnabled) {
+	$merge = ""
+	Get-ChildItem -Recurse `
+	| Where-Object { $_.Name -eq "coverage.cobertura.xml" } `
+	| ForEach-Object {
+		$merge = "$($_.FullName);$merge"
+	}
+	if ($merge) {
+		Write-Host $merge
+		reportgenerator "-reports:$merge" "-targetdir:coverage" "-reporttypes:SonarQube"
+		if ($LASTEXITCODE -ne 0) { throw "Coverage report generation failed" }
+	}
+	dotnet sonarscanner end "/d:sonar.token=$sonarToken"
 }
-Write-Host $merge
-ReportGenerator\tools\net9.0\ReportGenerator.exe "-reports:$merge" "-targetdir:coverage" "-reporttypes:SonarQube"
-	
-dotnet sonarscanner end -d:sonar.token=$env:sonarqube
 
 exit $result
