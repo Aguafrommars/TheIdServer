@@ -19,7 +19,7 @@ init:
 install:
   - ps: Install-Product node 23 x64
   - ps: ./Install-MongoDb.ps1
-  - ps: .\dotnet-install.ps1 -Runtime dotnet -Version 10.0.15 -InstallDir "C:\Program Files\dotnet"
+  - ps: .\dotnet-install.ps1 -Version 10.0.404 -InstallDir "C:\Program Files\dotnet"
   - ps: .\dotnet-install.ps1 -Version 11.0.100 -InstallDir "C:\Program Files\dotnet"
   - cmd: dotnet tool install --global GitVersion.Tool
   - cmd: dotnet tool install --global dotnet-sonarscanner
