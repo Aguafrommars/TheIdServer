@@ -60,7 +60,7 @@ namespace OpenTelemetry.Metrics
                     {
                         if (httpListenerPrefixes is not null)
                         {
-                            o.ConfigureHttpListener = listener =>
+                            o.ConfigureHttpListener = (_, listener) =>
                             {
                                 listener.Prefixes.Clear();
                                 foreach (var prefix in httpListenerPrefixes)
