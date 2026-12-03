@@ -12,7 +12,6 @@ image:
 environment:
   GITHUB_TOKEN:
     secure: /o9VAhx5ewGmdLR9qcgFJMzBaCuzOmGlsXAHu7khUJLdQzsv4gJzLUfYDghcRPHd
-  donetsdk: 11.0.100
   JAVA_HOME: C:\Program Files\Java\jdk19
   PATH: $(JAVA_HOME)\bin;$(PATH)
 init:
@@ -25,7 +24,6 @@ install:
   - cmd: dotnet tool install --global GitVersion.Tool
   - cmd: dotnet tool install --global dotnet-sonarscanner
   - cmd: dotnet gitversion --output buildserver
-  - ps: .\dotnet-install.ps1 -Version $env:donetsdk -InstallDir "C:\Program Files\dotnet"
   - cmd: nuget install ReportGenerator -ExcludeVersion
   - cmd: nuget install redis-64 -excludeversion
   - cmd: redis-64\tools\redis-server.exe --service-install
