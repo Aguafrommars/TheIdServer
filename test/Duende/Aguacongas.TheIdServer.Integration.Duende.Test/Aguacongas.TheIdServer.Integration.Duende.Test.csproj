@@ -21,8 +21,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="bunit" Version="2.14.0" />
-		<PackageReference Include="coverlet.collector" Version="10.1.0">
+		<PackageReference Include="bunit" Version="2.15.2" />
+		<PackageReference Include="coverlet.collector" Version="10.1.1">
 		  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		  <PrivateAssets>all</PrivateAssets>
 		</PackageReference>
