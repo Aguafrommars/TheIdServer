@@ -43,7 +43,7 @@ jobs:
     - name: Install .NET sdk
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: 10
+        dotnet-version: 11
         include-prerelease: true
     - name: Setup wasm tools
       run: dotnet workload install wasm-tools

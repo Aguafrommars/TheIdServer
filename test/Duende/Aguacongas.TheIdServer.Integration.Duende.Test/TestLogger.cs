@@ -14,7 +14,7 @@ namespace Aguacongas.TheIdServer.IntegrationTest
         public TestLogger(ITestOutputHelper? testOutputHelper)
         {
             _testOutputHelper = testOutputHelper;
-            _isEnable = Environment.GetEnvironmentVariable("APPVEYOR") != null;
+            _isEnable = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != null;
         }
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull
         {

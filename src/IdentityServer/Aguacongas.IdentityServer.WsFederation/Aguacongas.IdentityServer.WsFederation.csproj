@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>net10.0</TargetFramework>
+		<TargetFramework>net11.0</TargetFramework>
 		<Authors>Olivier Lefebvre</Authors>
 		<Description>WS-Federation controller classes.</Description>
 		<Copyright>Copyright (c) 2026 @Olivier Lefebvre</Copyright>
@@ -32,7 +32,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Microsoft.IdentityModel.Protocols.WsFederation" Version="8.23.0" />
+		<PackageReference Include="Microsoft.IdentityModel.Protocols.WsFederation" Version="8.25.0" />
 	</ItemGroup>
 
 	<ItemGroup>
