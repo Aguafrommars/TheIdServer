@@ -37,7 +37,6 @@ jobs:
           dotnet-version: |
             10.0.x
             11.0.x
-          include-prerelease: true
 
       - name: Set up Java for SonarCloud
         if: env.SONAR_TOKEN != ''
@@ -79,7 +78,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $gitVersion = dotnet gitversion /output json | ConvertFrom-Json
+          $gitVersion = dotnet gitversion --output json | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { throw "GitVersion failed" }
 
           $semVer = $gitVersion.MajorMinorPatch
