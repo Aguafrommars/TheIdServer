@@ -23,10 +23,10 @@ if ($sonarEnabled) {
 		"/d:sonar.coverageReportPaths=coverage\SonarQube.xml",
 		"/v:$env:VERSION"
 	)
-	$prNumber = $env:GITHUB_EVENT_NUMBER
+	$prNumber = $env:SONAR_PULL_REQUEST_KEY
 	if ($prNumber) {
-		$prBranch = $env:GITHUB_HEAD_REF
-		$prBase = $env:GITHUB_BASE_REF
+		$prBranch = $env:SONAR_PULL_REQUEST_BRANCH
+		$prBase = $env:SONAR_PULL_REQUEST_BASE
 		$sonarArgs += "/d:sonar.pullrequest.key=$prNumber"
 		if ($prBranch) { $sonarArgs += "/d:sonar.pullrequest.branch=$prBranch" }
 		if ($prBase) { $sonarArgs += "/d:sonar.pullrequest.base=$prBase" }

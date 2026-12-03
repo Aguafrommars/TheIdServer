@@ -24,6 +24,9 @@ jobs:
     env:
       GITHIB_FEED_TOKEN: ${{ secrets.GITHIB_FEED_TOKEN }}
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_PULL_REQUEST_KEY: ${{ github.event.pull_request.number }}
+      SONAR_PULL_REQUEST_BRANCH: ${{ github.event.pull_request.head.ref }}
+      SONAR_PULL_REQUEST_BASE: ${{ github.event.pull_request.base.ref }}
 
     steps:
       - name: Checkout
