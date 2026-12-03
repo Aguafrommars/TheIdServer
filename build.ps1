@@ -21,6 +21,7 @@ if ($sonarEnabled) {
 		"/d:sonar.host.url=https://sonarcloud.io",
 		"/d:sonar.token=$sonarToken",
 		"/d:sonar.qualitygate.wait=true",
+		"/d:sonar.exclusions=**/*.ps1,**/*.psm1,**/*.psd1",
 		"/d:sonar.coverageReportPaths=coverage\SonarQube.xml",
 		"/v:$env:VERSION"
 	)
