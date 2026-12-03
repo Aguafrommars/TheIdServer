@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: write
+      pull-requests: write
     steps:
       - name: Publish SonarCloud report
         env:
@@ -104,4 +105,13 @@ jobs:
             gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${comment_id}" --field body="$report" >/dev/null
           else
             gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --field body="$report" >/dev/null
+          fi
+
+          if [[ "$gate_status" != "OK" ]]; then
+            echo "::error::SonarCloud Quality Gate: ${gate_status}"
+            exit 1
+          fi
+          if (( new_issues > 0 )); then
+            echo "::error::SonarCloud reports ${new_issues} new issue(s) on this pull request."
+            exit 1
           fi
