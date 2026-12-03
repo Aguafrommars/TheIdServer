@@ -20,6 +20,7 @@ if ($sonarEnabled) {
 		"/o:aguacongas",
 		"/d:sonar.host.url=https://sonarcloud.io",
 		"/d:sonar.token=$sonarToken",
+		"/d:sonar.qualitygate.wait=true",
 		"/d:sonar.coverageReportPaths=coverage\SonarQube.xml",
 		"/v:$env:VERSION"
 	)
@@ -64,6 +65,9 @@ if ($sonarEnabled) {
 		if ($LASTEXITCODE -ne 0) { throw "Coverage report generation failed" }
 	}
 	dotnet sonarscanner end "/d:sonar.token=$sonarToken"
+	if ($LASTEXITCODE -ne 0) {
+		$result = $LASTEXITCODE
+	}
 }
 
 exit $result
