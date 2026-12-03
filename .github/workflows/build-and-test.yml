@@ -8,6 +8,11 @@ on:
         type: boolean
         required: false
         default: false
+      semantic_version:
+        description: Semantic version calculated by the Release workflow
+        type: string
+        required: false
+        default: ''
     outputs:
       version:
         description: Calculated package version
@@ -51,16 +56,6 @@ jobs:
       - name: Install GitVersion
         run: dotnet tool install --global GitVersion.Tool
 
-      - name: Set up Node.js for release versioning
-        if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/preview/')
-        uses: actions/setup-node@v7
-        with:
-          node-version: 23
-
-      - name: Install semantic-release for release versioning
-        if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/preview/')
-        run: npm install --global semantic-release @semantic-release/exec @semantic-release/changelog @semantic-release/git @semantic-release/release-notes-generator @semantic-release/commit-analyzer
-
       - name: Install MongoDB
         shell: pwsh
         run: ./Install-MongoDb.ps1
@@ -79,7 +74,7 @@ jobs:
         id: version
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          SEMANTIC_VERSION: ${{ inputs.semantic_version }}
         run: |
           $gitVersion = dotnet gitversion --output json | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { throw "GitVersion failed" }
@@ -90,13 +85,10 @@ jobs:
               throw "Preview and release branch names must use preview/x.y.z or release/x.y.z"
             }
           }
-          if ($env:GITHUB_REF -like "refs/heads/release/*" -or $env:GITHUB_REF -like "refs/heads/preview/*") {
-            if (Test-Path ./nextversion.txt) { Remove-Item ./nextversion.txt }
-            semantic-release -b $env:GITHUB_REF_NAME --dry-run
-            if ($LASTEXITCODE -ne 0) { throw "semantic-release dry run failed" }
-            if (Test-Path ./nextversion.txt) {
-              $semVer = (Get-Content ./nextversion.txt -Raw).Trim()
-            }
+          if (![string]::IsNullOrWhiteSpace($env:SEMANTIC_VERSION)) {
+            $semVer = $env:SEMANTIC_VERSION
+          } elseif ($env:GITHUB_REF -like "refs/heads/release/*" -or $env:GITHUB_REF -like "refs/heads/preview/*") {
+            throw "Release branches must receive their semantic version from the Release workflow"
           }
 
           $version = $semVer
