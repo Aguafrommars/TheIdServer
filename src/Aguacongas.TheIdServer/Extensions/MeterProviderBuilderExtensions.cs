@@ -55,9 +55,20 @@ namespace OpenTelemetry.Metrics
 
                 if (prometeuspOptions.StartHttpListener) 
                 {
+                    var httpListenerPrefixes = prometeuspOptions.HttpListenerPrefixes?.ToArray();
                     builder.AddPrometheusHttpListener(o =>
                     {
-                        o.UriPrefixes = prometeuspOptions.HttpListenerPrefixes?.ToArray() ?? o.UriPrefixes;
+                        if (httpListenerPrefixes is not null)
+                        {
+                            o.ConfigureHttpListener = (_, listener) =>
+                            {
+                                listener.Prefixes.Clear();
+                                foreach (var prefix in httpListenerPrefixes)
+                                {
+                                    listener.Prefixes.Add(prefix);
+                                }
+                            };
+                        }
                         o.ScrapeEndpointPath = prometeuspOptions.ScrapeEndpointPath;
                     });
                 }
