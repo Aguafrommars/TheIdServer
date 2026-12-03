@@ -28,7 +28,8 @@ jobs:
           node-version: 23
 
       - name: Install semantic-release for release versioning
-        run: npm install --global semantic-release @semantic-release/exec @semantic-release/changelog @semantic-release/git @semantic-release/release-notes-generator @semantic-release/commit-analyzer
+        working-directory: .github/release-tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Calculate semantic version
         id: version
@@ -39,7 +40,7 @@ jobs:
             echo "Preview and release branch names must use preview/x.y.z or release/x.y.z" >&2
             exit 1
           fi
-          semantic-release -b "$GITHUB_REF_NAME" --dry-run
+          ./.github/release-tools/node_modules/.bin/semantic-release -b "$GITHUB_REF_NAME" --dry-run
           if [ ! -f nextversion.txt ]; then
             echo "semantic-release did not produce nextversion.txt" >&2
             exit 1
