@@ -109,16 +109,61 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "NuGet restore failed" }
 
       - name: Install SonarCloud tools
+        id: sonar_tools
         if: env.SONAR_TOKEN != ''
         run: |
           dotnet tool install --global dotnet-sonarscanner
           if ($LASTEXITCODE -ne 0) { throw "SonarScanner installation failed" }
-          dotnet tool install --global dotnet-reportgenerator-globaltool
-          if ($LASTEXITCODE -ne 0) { throw "ReportGenerator installation failed" }
 
+      - name: Begin SonarCloud analysis
+        id: sonar_begin
+        if: steps.sonar_tools.outcome == 'success'
+        shell: pwsh
+        run: |
+          $sonarArgs = @(
+            'begin'
+            '/k:aguacongas_TheIdServer'
+            '/o:aguacongas'
+            '/d:sonar.host.url=https://sonarcloud.io'
+            "/d:sonar.token=$env:SONAR_TOKEN"
+            '/d:sonar.qualitygate.wait=true'
+            '/d:sonar.exclusions=**/*.ps1,**/*.psm1,**/*.psd1'
+            '/d:sonar.cs.opencover.reportsPaths=coverage/**/coverage.opencover.xml'
+            "/v:$env:VERSION"
+          )
+          if ($env:SONAR_PULL_REQUEST_KEY) {
+            $sonarArgs += "/d:sonar.pullrequest.key=$env:SONAR_PULL_REQUEST_KEY"
+            if ($env:SONAR_PULL_REQUEST_BRANCH) {
+              $sonarArgs += "/d:sonar.pullrequest.branch=$env:SONAR_PULL_REQUEST_BRANCH"
+            }
+            if ($env:SONAR_PULL_REQUEST_BASE) {
+              $sonarArgs += "/d:sonar.pullrequest.base=$env:SONAR_PULL_REQUEST_BASE"
+            }
+          }
+          elseif ($env:GITHUB_REF_NAME) {
+            $sonarArgs += "/d:sonar.branch.name=$env:GITHUB_REF_NAME"
+          }
+          dotnet sonarscanner @sonarArgs
+          if ($LASTEXITCODE -ne 0) { throw "SonarCloud analysis could not start" }
+
+      # The Razor source generator intermittently emits corrupted pages (RZ1021/RZ1026
+      # followed by CS9348/CS0102/CS0246 cascades) when the shared Roslyn compiler
+      # server is reused across projects. Disabling the shared compilation isolates
+      # each project's generator state and keeps the build deterministic.
+      # See https://github.com/dotnet/roslyn/issues/85196 and
+      # https://github.com/dotnet/roslyn/issues/85656.
       - name: Build and test
         shell: pwsh
-        run: ./build.ps1
+        run: |
+          dotnet test -c Release --blame --blame-hang-timeout 5m --collect:"XPlat Code Coverage" --settings coverletArgs.runsettings --results-directory coverage -p:UseSharedCompilation=false -v q
+          if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+
+      - name: End SonarCloud analysis
+        if: always() && steps.sonar_begin.outcome == 'success'
+        shell: pwsh
+        run: |
+          dotnet sonarscanner end "/d:sonar.token=$env:SONAR_TOKEN"
+          if ($LASTEXITCODE -ne 0) { throw "SonarCloud analysis failed" }
 
       - name: Package applications
         if: inputs.package
@@ -127,7 +172,7 @@ jobs:
 
       - name: Upload packages
         if: always() && inputs.package
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-${{ github.run_id }}
           path: artifacts/
@@ -136,7 +181,7 @@ jobs:
 
       - name: Upload test diagnostics
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: diagnostics-${{ github.run_id }}
           path: |

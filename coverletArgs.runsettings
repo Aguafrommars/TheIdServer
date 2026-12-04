@@ -4,7 +4,7 @@
     <DataCollectors>
       <DataCollector friendlyName="XPlat code coverage">
         <Configuration>
-          <Format>cobertura</Format>
+          <Format>opencover</Format>
           <ExcludeByFile>**/*.razor</ExcludeByFile>
         </Configuration>
       </DataCollector>
