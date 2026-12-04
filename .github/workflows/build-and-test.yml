@@ -92,8 +92,8 @@ jobs:
           }
 
           $version = $semVer
-          if (![string]::IsNullOrWhiteSpace($gitVersion.PreReleaseLabel)) {
-            $version = "$semVer-$($gitVersion.PreReleaseLabel)$($gitVersion.PreReleaseNumber)-$($gitVersion.CommitsSinceVersionSourcePadded)"
+          if (![string]::IsNullOrWhiteSpace($gitVersion.PreReleaseLabelName)) {
+            $version = "$semVer-$($gitVersion.PreReleaseLabelName)$($gitVersion.PreReleaseNumber)-$($gitVersion.CommitCountSourceDistance)"
           }
 
           "SEMVER=$semVer" >> $env:GITHUB_ENV
