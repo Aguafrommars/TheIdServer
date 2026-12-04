@@ -127,7 +127,7 @@ jobs:
 
       - name: Upload packages
         if: always() && inputs.package
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-${{ github.run_id }}
           path: artifacts/
@@ -136,7 +136,7 @@ jobs:
 
       - name: Upload test diagnostics
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: diagnostics-${{ github.run_id }}
           path: |
