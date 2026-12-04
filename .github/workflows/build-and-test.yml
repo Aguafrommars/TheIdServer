@@ -109,16 +109,55 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "NuGet restore failed" }
 
       - name: Install SonarCloud tools
+        id: sonar_tools
         if: env.SONAR_TOKEN != ''
         run: |
           dotnet tool install --global dotnet-sonarscanner
           if ($LASTEXITCODE -ne 0) { throw "SonarScanner installation failed" }
-          dotnet tool install --global dotnet-reportgenerator-globaltool
-          if ($LASTEXITCODE -ne 0) { throw "ReportGenerator installation failed" }
+
+      - name: Begin SonarCloud analysis
+        id: sonar_begin
+        if: steps.sonar_tools.outcome == 'success'
+        shell: pwsh
+        run: |
+          $sonarArgs = @(
+            'begin'
+            '/k:aguacongas_TheIdServer'
+            '/o:aguacongas'
+            '/d:sonar.host.url=https://sonarcloud.io'
+            "/d:sonar.token=$env:SONAR_TOKEN"
+            '/d:sonar.qualitygate.wait=true'
+            '/d:sonar.exclusions=**/*.ps1,**/*.psm1,**/*.psd1'
+            '/d:sonar.cs.opencover.reportsPaths=coverage/**/coverage.opencover.xml'
+            "/v:$env:VERSION"
+          )
+          if ($env:SONAR_PULL_REQUEST_KEY) {
+            $sonarArgs += "/d:sonar.pullrequest.key=$env:SONAR_PULL_REQUEST_KEY"
+            if ($env:SONAR_PULL_REQUEST_BRANCH) {
+              $sonarArgs += "/d:sonar.pullrequest.branch=$env:SONAR_PULL_REQUEST_BRANCH"
+            }
+            if ($env:SONAR_PULL_REQUEST_BASE) {
+              $sonarArgs += "/d:sonar.pullrequest.base=$env:SONAR_PULL_REQUEST_BASE"
+            }
+          }
+          elseif ($env:GITHUB_REF_NAME) {
+            $sonarArgs += "/d:sonar.branch.name=$env:GITHUB_REF_NAME"
+          }
+          dotnet sonarscanner @sonarArgs
+          if ($LASTEXITCODE -ne 0) { throw "SonarCloud analysis could not start" }
 
       - name: Build and test
         shell: pwsh
-        run: ./build.ps1
+        run: |
+          dotnet test -c Release --blame --blame-hang-timeout 5m --collect:"XPlat Code Coverage" --settings coverletArgs.runsettings --results-directory coverage -v q
+          if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+
+      - name: End SonarCloud analysis
+        if: always() && steps.sonar_begin.outcome == 'success'
+        shell: pwsh
+        run: |
+          dotnet sonarscanner end "/d:sonar.token=$env:SONAR_TOKEN"
+          if ($LASTEXITCODE -ne 0) { throw "SonarCloud analysis failed" }
 
       - name: Package applications
         if: inputs.package
