@@ -16,3 +16,103 @@ jobs:
     with:
       package: false
     secrets: inherit
+
+  sonar-report:
+    name: SonarCloud PR report
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Publish SonarCloud report
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$SONAR_TOKEN" ]]; then
+            echo "SONAR_TOKEN is unavailable; skipping the SonarCloud PR report." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          project_key="aguacongas_TheIdServer"
+          report_url="https://sonarcloud.io/dashboard?id=${project_key}&pullRequest=${PR_NUMBER}"
+          auth_header="Authorization: Bearer ${SONAR_TOKEN}"
+
+          gate_json=$(curl --silent --show-error --fail -H "$auth_header" \
+            "https://sonarcloud.io/api/qualitygates/project_status?projectKey=${project_key}&pullRequest=${PR_NUMBER}") || {
+              echo "SonarCloud has no Quality Gate report for this PR yet." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            }
+
+          measures_json=$(curl --silent --show-error --fail -H "$auth_header" \
+            "https://sonarcloud.io/api/measures/component?component=${project_key}&pullRequest=${PR_NUMBER}&metricKeys=coverage%2Cnew_coverage%2Cbugs%2Cnew_bugs%2Cvulnerabilities%2Cnew_vulnerabilities%2Ccode_smells%2Cnew_code_smells%2Cduplicated_lines_density%2Cnew_duplicated_lines_density") || measures_json='{"component":{"measures":[]}}'
+
+          issues_json=$(curl --silent --show-error --fail -H "$auth_header" \
+            "https://sonarcloud.io/api/issues/search?componentKeys=${project_key}&pullRequest=${PR_NUMBER}&sinceLeakPeriod=true&resolved=false&statuses=OPEN%2CCONFIRMED%2CREOPENED&ps=1") || issues_json='{"total":0}'
+
+          gate_status=$(jq -r '.projectStatus.status // "UNKNOWN"' <<< "$gate_json")
+          new_issues=$(jq -r '.total // 0' <<< "$issues_json")
+
+          metric_value() {
+            local metric="$1"
+            jq -r --arg metric "$metric" '[.component.measures[]? | select(.metric == $metric) | (.periods[0].value // .value // "—")] | .[0] // "—"' <<< "$measures_json"
+          }
+
+          gate_conditions=$(jq -r '.projectStatus.conditions[]? | "| \(.metricKey) | \(.status) | \(.actualValue // "—") | \(.errorThreshold // "—") |"' <<< "$gate_json")
+          if [[ -z "$gate_conditions" ]]; then
+            gate_conditions="| No Quality Gate conditions returned | — | — | — |"
+          fi
+
+          case "$gate_status" in
+            OK) gate_summary="✅ Passed" ;;
+            ERROR) gate_summary="❌ Failed" ;;
+            *) gate_summary="⏳ ${gate_status}" ;;
+          esac
+
+          report=$(cat <<EOF
+          <!-- sonarcloud-pr-report -->
+          ### SonarCloud report
+
+          **Quality Gate:** ${gate_summary}<br>
+          **New issues:** ${new_issues}
+
+          | Metric | Overall | New code |
+          |---|---:|---:|
+          | Coverage | $(metric_value coverage)% | $(metric_value new_coverage)% |
+          | Bugs | $(metric_value bugs) | $(metric_value new_bugs) |
+          | Vulnerabilities | $(metric_value vulnerabilities) | $(metric_value new_vulnerabilities) |
+          | Code smells | $(metric_value code_smells) | $(metric_value new_code_smells) |
+          | Duplications | $(metric_value duplicated_lines_density)% | $(metric_value new_duplicated_lines_density)% |
+
+          **Quality Gate conditions**
+
+          | Condition | Status | Actual | Threshold |
+          |---|---|---:|---:|
+          ${gate_conditions}
+
+          [Open the full SonarCloud report](${report_url})
+          EOF
+          )
+
+          echo "$report" >> "$GITHUB_STEP_SUMMARY"
+          comment_id=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments?per_page=100" \
+            --jq '.[] | select(.body | startswith("<!-- sonarcloud-pr-report -->")) | .id' | tail -n 1)
+          if [[ -n "$comment_id" ]]; then
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${comment_id}" --field body="$report" >/dev/null
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --field body="$report" >/dev/null
+          fi
+
+          if [[ "$gate_status" != "OK" ]]; then
+            echo "::error::SonarCloud Quality Gate: ${gate_status}"
+            exit 1
+          fi
+          if (( new_issues > 0 )); then
+            echo "::error::SonarCloud reports ${new_issues} new issue(s) on this pull request."
+            exit 1
+          fi

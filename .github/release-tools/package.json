@@ -1,0 +1,12 @@
+{
+  "name": "theidserver-release-tools",
+  "private": true,
+  "devDependencies": {
+    "@semantic-release/changelog": "7.0.0",
+    "@semantic-release/commit-analyzer": "13.0.1",
+    "@semantic-release/exec": "7.1.0",
+    "@semantic-release/git": "11.0.1",
+    "@semantic-release/release-notes-generator": "14.1.1",
+    "semantic-release": "24.2.9"
+  }
+}
