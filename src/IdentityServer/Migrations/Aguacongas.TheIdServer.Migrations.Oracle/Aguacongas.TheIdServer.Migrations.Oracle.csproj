@@ -17,7 +17,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
-		<PackageReference Include="Devart.Data.Oracle.EFCore" Version="11.2.237.10" />
+		<PackageReference Include="Devart.Data.Oracle.EFCore" Version="11.3.268.11" />
 	</ItemGroup>
 
 	<ItemGroup>
